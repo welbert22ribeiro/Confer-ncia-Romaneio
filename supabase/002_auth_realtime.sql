@@ -186,3 +186,17 @@ end;
 $$;
 
 grant execute on function public.import_manifest(text, text, jsonb) to authenticated;
+
+
+-- Usa o relógio do banco para registrar a data/hora de cada conferência e correção.
+create or replace function public.touch_conference()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at := now();
+  new.checked_at := now();
+  new.version := old.version + 1;
+  return new;
+end;
+$$;

@@ -67,25 +67,38 @@ create table if not exists public.conference_audit (
   changed_at timestamptz not null default now()
 );
 
-create or replace function public.audit_conference_change()
-returns trigger language plpgsql security definer set search_path = public as $$
+create or replace function public.touch_conference()
+returns trigger language plpgsql as $
 begin
-  if tg_op = 'INSERT' then
-    insert into public.conference_audit(conference_id, action, new_data, changed_by)
-    values (new.id, 'INSERT', to_jsonb(new), auth.uid());
-    return new;
-  end if;
   new.updated_at := now();
   new.version := old.version + 1;
-  insert into public.conference_audit(conference_id, action, old_data, new_data, changed_by)
-  values (new.id, 'UPDATE', to_jsonb(old), to_jsonb(new), auth.uid());
   return new;
 end;
-$$;
+$;
+
+create or replace function public.audit_conference_change()
+returns trigger language plpgsql security definer set search_path = public as $
+begin
+  insert into public.conference_audit(conference_id, action, old_data, new_data, changed_by)
+  values (
+    new.id,
+    tg_op,
+    case when tg_op = 'UPDATE' then to_jsonb(old) else null end,
+    to_jsonb(new),
+    auth.uid()
+  );
+  return new;
+end;
+$;
+
+drop trigger if exists conferences_touch_trigger on public.conferences;
+create trigger conferences_touch_trigger
+before update on public.conferences
+for each row execute function public.touch_conference();
 
 drop trigger if exists conferences_audit_trigger on public.conferences;
 create trigger conferences_audit_trigger
-before insert or update on public.conferences
+after insert or update on public.conferences
 for each row execute function public.audit_conference_change();
 
 alter table public.profiles enable row level security;
@@ -114,3 +127,18 @@ for select to authenticated using (true);
 
 -- Não habilitar políticas de escrita genéricas. As políticas de INSERT/UPDATE
 -- devem ser adicionadas após definir e testar o fluxo de papéis (admin/conferente/consulta).
+
+
+create policy "manifests_insert_own" on public.manifests
+for insert to authenticated with check (imported_by = auth.uid());
+
+create policy "manifest_items_insert_for_owned_manifest" on public.manifest_items
+for insert to authenticated with check (
+  exists (select 1 from public.manifests m where m.id = manifest_id and m.imported_by = auth.uid())
+);
+
+create policy "conferences_insert_self" on public.conferences
+for insert to authenticated with check (checked_by = auth.uid());
+
+create policy "conferences_update_self" on public.conferences
+for update to authenticated using (checked_by = auth.uid()) with check (checked_by = auth.uid());

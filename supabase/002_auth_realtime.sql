@@ -130,3 +130,59 @@ begin
   end if;
 end;
 $$;
+
+
+-- Importação transacional: romaneio e seus lotes são gravados juntos ou não são gravados.
+create or replace function public.import_manifest(
+  p_title text,
+  p_source_file_name text,
+  p_items jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_manifest_id uuid;
+  v_count integer;
+begin
+  if auth.uid() is null then
+    raise exception 'É necessário estar autenticado.';
+  end if;
+  if public.current_app_role() <> 'admin' then
+    raise exception 'Somente administradores podem importar romaneios.';
+  end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'O romaneio não contém lotes válidos.';
+  end if;
+
+  v_count := jsonb_array_length(p_items);
+
+  insert into public.manifests(title, source_file_name, imported_by, item_count)
+  values (p_title, p_source_file_name, auth.uid(), v_count)
+  returning id into v_manifest_id;
+
+  insert into public.manifest_items(
+    manifest_id, invoice_number, wagon, lot, weight,
+    material_description, material_code, city, source_row
+  )
+  select
+    v_manifest_id, x.invoice_number, x.wagon, x.lot, x.weight,
+    x.material_description, x.material_code, x.city, x.source_row
+  from jsonb_to_recordset(p_items) as x(
+    invoice_number text,
+    wagon text,
+    lot text,
+    weight numeric,
+    material_description text,
+    material_code text,
+    city text,
+    source_row integer
+  );
+
+  return v_manifest_id;
+end;
+$$;
+
+grant execute on function public.import_manifest(text, text, jsonb) to authenticated;

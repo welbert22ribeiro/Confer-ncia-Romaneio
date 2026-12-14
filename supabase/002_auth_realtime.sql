@@ -49,6 +49,12 @@ drop policy if exists "manifests_insert_own" on public.manifests;
 drop policy if exists "manifest_items_insert_for_owned_manifest" on public.manifest_items;
 drop policy if exists "conferences_insert_self" on public.conferences;
 drop policy if exists "conferences_update_self" on public.conferences;
+drop policy if exists "profiles_read_self_or_admin" on public.profiles;
+drop policy if exists "conference_audit_read_admin" on public.conference_audit;
+drop policy if exists "manifests_insert_admin" on public.manifests;
+drop policy if exists "manifest_items_insert_admin" on public.manifest_items;
+drop policy if exists "conferences_insert_conferente" on public.conferences;
+drop policy if exists "conferences_update_owner_or_admin" on public.conferences;
 
 create policy "profiles_read_self_or_admin" on public.profiles
 for select to authenticated

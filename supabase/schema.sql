@@ -68,16 +68,16 @@ create table if not exists public.conference_audit (
 );
 
 create or replace function public.touch_conference()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $$
 begin
   new.updated_at := now();
   new.version := old.version + 1;
   return new;
 end;
-$;
+$$;
 
 create or replace function public.audit_conference_change()
-returns trigger language plpgsql security definer set search_path = public as $
+returns trigger language plpgsql security definer set search_path = public as $$
 begin
   insert into public.conference_audit(conference_id, action, old_data, new_data, changed_by)
   values (
@@ -89,7 +89,7 @@ begin
   );
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists conferences_touch_trigger on public.conferences;
 create trigger conferences_touch_trigger

@@ -71,7 +71,7 @@ function App() {
     if (!itemIds.length) { setItems([]); return }
     const {data:confs,error:confError} = await supabase.from('conferences').select('id,manifest_item_id,status,storage_address,checked_at,checked_by,version').in('manifest_item_id',itemIds)
     if (confError) { setError('Falha ao carregar conferências: '+confError.message); return }
-    const byItem = new Map((confs ?? []).map((c:any)=>[c.manifest_item_id,c]))
+    const byItem = new Map((confs ?? []).map((c:any)=>[c.manifest_item_id,c] as [string, any]))
     setItems((rows ?? []).map((r:any)=>({...r,conference:byItem.get(r.id) ?? null})) as Item[])
   }, [session,manifestId])
   useEffect(() => { void loadItems() }, [loadItems])

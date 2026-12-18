@@ -61,13 +61,13 @@ for select to authenticated
 using (id = auth.uid() or public.current_app_role() = 'admin');
 
 create policy "manifests_read_authenticated" on public.manifests
-for select to authenticated using (true);
+for select to authenticated using (public.current_app_role() in ('admin','conferente','consulta'));
 
 create policy "manifest_items_read_authenticated" on public.manifest_items
-for select to authenticated using (true);
+for select to authenticated using (public.current_app_role() in ('admin','conferente','consulta'));
 
 create policy "conferences_read_authenticated" on public.conferences
-for select to authenticated using (true);
+for select to authenticated using (public.current_app_role() in ('admin','conferente','consulta'));
 
 create policy "conference_audit_read_admin" on public.conference_audit
 for select to authenticated
@@ -156,7 +156,7 @@ begin
   if auth.uid() is null then
     raise exception 'É necessário estar autenticado.';
   end if;
-  if public.current_app_role() <> 'admin' then
+  if public.current_app_role() is distinct from 'admin' then
     raise exception 'Somente administradores podem importar romaneios.';
   end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
@@ -191,6 +191,7 @@ begin
 end;
 $$;
 
+revoke execute on function public.import_manifest(text, text, jsonb) from public, anon;
 grant execute on function public.import_manifest(text, text, jsonb) to authenticated;
 
 
@@ -206,3 +207,10 @@ begin
   return new;
 end;
 $$;
+
+-- Impede alterações diretas na estrutura dos romaneios e protege campos de auditoria.
+revoke insert, update, delete on public.manifests, public.manifest_items from authenticated, anon;
+revoke insert, update, delete on public.profiles, public.conference_audit from authenticated, anon;
+revoke insert, update on public.conferences from authenticated;
+grant insert (manifest_item_id,status,storage_address,occurrence,checked_by) on public.conferences to authenticated;
+grant update (status,storage_address,occurrence,checked_by) on public.conferences to authenticated;

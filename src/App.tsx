@@ -20,10 +20,8 @@ function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [authReady, setAuthReady] = useState(false)
-  const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [fullName, setFullName] = useState('')
   const [manifests, setManifests] = useState<Manifest[]>([])
   const [manifestId, setManifestId] = useState('')
   const [items, setItems] = useState<Item[]>([])
@@ -143,11 +141,8 @@ function App() {
   const signIn = async () => {
     if (!supabase) return
     setBusy(true); setError('')
-    const result = authMode==='login'
-      ? await supabase.auth.signInWithPassword({email,password})
-      : await supabase.auth.signUp({email,password,options:{data:{full_name:fullName}}})
+    const result = await supabase.auth.signInWithPassword({email,password})
     if (result.error) setError(result.error.message)
-    else if (authMode==='signup' && !result.data.session) setNotice('Cadastro recebido. Verifique seu e-mail para confirmar a conta e depois entre.')
     setBusy(false)
   }
   const signOut = async () => { await supabase?.auth.signOut(); setProfile(null); setItems([]); setManifests([]) }
@@ -155,12 +150,11 @@ function App() {
   if (!hasSupabaseConfig) return <main className="shell"><div className="auth-card"><TrainFront size={34}/><h1>Conferência de Romaneio</h1><p>O endereço e a chave pública do Supabase ainda não foram configurados neste ambiente.</p><p>Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nas variáveis de ambiente da hospedagem.</p></div></main>
   if (!authReady) return <main className="shell"><div className="empty">Carregando...</div></main>
   if (!session) return <main className="auth-shell"><section className="auth-card"><div className="brand-icon"><TrainFront size={24}/></div><p className="eyebrow">CONTROLE DE RECEBIMENTO</p><h1>Conferência de Romaneio</h1><p>Acesse sua conta para consultar e conferir os lotes.</p>
-    {authMode==='signup'&&<input value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Nome completo"/>}
     <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="E-mail"/>
     <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Senha (mínimo 6 caracteres)"/>
     {error&&<div className="error"><CircleAlert size={16}/>{error}</div>}{notice&&<div className="file-note">{notice}</div>}
-    <button className="primary" disabled={busy||!email||password.length<6||(authMode==='signup'&&!fullName.trim())} onClick={()=>void signIn()}>{busy?'Aguarde...':authMode==='login'?'Entrar':'Criar conta'}</button>
-    <button className="text-button" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setError('');setNotice('')}}>{authMode==='login'?'Primeiro acesso? Criar conta':'Já possui conta? Entrar'}</button>
+    <button className="primary" disabled={busy||!email||password.length<6} onClick={()=>void signIn()}>{busy?'Aguarde...':'Entrar'}</button>
+    <p>Solicite seu acesso ao administrador.</p>
   </section></main>
 
   return <main className="shell">
